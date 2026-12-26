@@ -1,0 +1,160 @@
+# SOCmation configuration. Never put secret values in this file.
+# Secrets are referenced by name and resolved from environment variables (SOCMATION_<NAME>).
+
+models:
+  directory: models
+  primary: logistic_regression
+  expected_sklearn_version: "1.6.1"
+  expected_features:
+    - rule_level
+    - rule_id
+    - rule_groups
+    - decoder
+    - event_name
+    - protocol
+  artifacts:
+    - name: logistic_regression
+      filename: logistic_regression_final.joblib
+      sha256: 722d58bf62017144d053de819384c0540c573a57b83177a926f76adb296aaa64
+    - name: decision_tree
+      filename: decision_tree_final.joblib
+      sha256: 4b70cda570f5f93a752a240ad424dc0c5e2a8acf135b5634b5eeda8c4747b9c8
+    - name: random_forest
+      filename: random_forest_final.joblib
+      sha256: ece981957978e9bbd53ac7027a26f7aa1532423ff220fe967b93e43400fa0433
+
+logging:
+  level: INFO
+
+# M1: application database (SQLite, WAL). Create or upgrade the schema with
+#   python -m socmation.persistence.migrate upgrade
+database:
+  path: data/socmation.db
+  busy_timeout_ms: 5000
+
+ingestion:
+  csv_batch_size: 1000
+  # A 'running' run of the same source with no activity for this long is marked
+  # 'abandoned' when the source is ingested again.
+  stale_run_after_seconds: 300
+
+# M2: alert assessment (inference, coverage, prioritization).
+#   python -m socmation.processing.assess_cli
+scoring:
+  batch_size: 1000
+
+# Explainable additive priority. Changing any value creates a new
+# priority-config version; earlier assessments are kept.
+priority:
+  severity_bands:            # Wazuh rule.level from min_level upward
+    - {min_level: 0, points: 0}
+    - {min_level: 4, points: 15}
+    - {min_level: 7, points: 30}
+    - {min_level: 10, points: 50}
+    - {min_level: 12, points: 70}
+  model_score_weight: 25     # x primary-model P(class 1); in-distribution, scoreable alerts only
+  mitre_technique_points: 5
+  thresholds: {P1: 70, P2: 50, P3: 25}
+  queues: {P1: case_candidate, P2: case_candidate, P3: triage_review, P4: low_priority_review}
+  not_scoreable_floor_queue: triage_review
+
+# M3: duplicate suppression, correlation and enrichment.
+#   python -m socmation.processing.correlate_cli
+correlation:
+  batch_size: 1000
+  duplicate_window_seconds: 300      # fixed buckets aligned to the Unix epoch
+  correlation_window_seconds: 3600
+  key_strategies:                    # first strategy whose fields are all present wins
+    - [agent_id, src_ip]
+    - [agent_id, rule_groups_json]
+
+enrichment:
+  # Optional CSV with columns match_field,match_value,owner,criticality
+  # (match_field: agent_id | agent_name | agent_ip; criticality: low | medium | high | critical).
+  asset_inventory_path: null
+
+# M4: case management.
+#   python -m socmation.cases.cases_cli          (automatic case creation and attachment)
+#   python -m socmation.auth.users_cli bootstrap-admin USERNAME
+cases:
+  batch_size: 200
+  create_min_priority: P2   # a group's alert at P1/P2 (the case_candidate queue) opens a case
+
+auth:
+  min_password_length: 12
+
+ui:
+  host: 127.0.0.1           # loopback by default
+  port: 8501
+  allow_remote_access: false
+
+# M5: investigation checklists, generated when a case is created.
+checklists:
+  - id: baseline
+    tasks:
+      - {title: "Review every attached alert and its raw record", required: true}
+      - {title: "Record findings and the basis for the disposition", required: true}
+  - id: authentication
+    rule_groups_any: [authentication_failed, authentication_failures, authentication_success]
+    tasks:
+      - {title: "Confirm with the account owner whether the logins were expected", required: true}
+      - {title: "Check internal history for earlier activity from the source address", required: false}
+
+# M5: workflow automation. Risk classes: A internal, B notify, D restricted (approval + manual task only).
+#   python -m socmation.workflow.workflow_cli
+workflow:
+  kill_switch: false
+  batch_size: 100
+  approval_expiry_hours: 24
+  playbooks:
+    - id: high_priority_triage
+      trigger: case.created
+      min_priority: P2
+      actions:
+        - {action: add_case_note, params: {text: "Automated triage: case met the P2 threshold."}}
+        - {action: snapshot_enrichment}
+        - {action: notify_leads, params: {subject: "High-priority case needs an owner"}}
+    - id: brute_force_containment
+      trigger: case.created
+      min_priority: P2
+      rule_groups_any: [authentication_failures]
+      actions:
+        - {action: request_ip_block, params: {justification: "Repeated authentication failures from one source"}}
+
+notifications:
+  rate_limit_count: 3
+  rate_limit_window_seconds: 3600
+  max_delivery_attempts: 3
+
+# M6: Wazuh connector profiles (read-only). No endpoint is built in: add a profile for your deployment.
+#   python -m socmation.connectors.connector_cli test     (diagnostics: DNS, TCP, TLS, auth, indices, fields)
+#   python -m socmation.worker                            (scheduled sync + processing pipeline)
+# The password is read from the environment variable SOCMATION_<password_secret>; never write it here.
+# See docs/m6-connection-guide.md. Example (Indexer reached through an SSH tunnel on the Docker host):
+#
+# connectors:
+#   - id: lab
+#     name: Lab Wazuh (VMware)
+#     poll_interval_seconds: 60
+#     indexer:
+#       url: https://host.docker.internal:19200
+#       username: socmation_reader
+#       password_secret: WAZUH_INDEXER_PASSWORD
+#       index_pattern: wazuh-alerts-*
+#       tls:
+#         ca_file: certs/wazuh-root-ca.pem    # the deployment's root CA (public certificate)
+#         server_name: 127.0.0.1              # name in the Indexer certificate (AIO default)
+#       overlap_seconds: 300
+#       initial_lookback_hours: 24
+#     manager_api:                            # optional agent inventory
+#       url: https://wazuh-server.example:55000  # placeholder: your Wazuh server address
+#       username: socmation_api
+#       password_secret: WAZUH_API_PASSWORD
+#       tls:
+#         ca_file: certs/wazuh-api.pem
+#         server_name: localhost
+connectors: []
+worker:
+  tick_seconds: 5
+  lease_seconds: 300
+  run_pipeline: true

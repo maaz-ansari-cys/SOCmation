@@ -1,0 +1,72 @@
+# Virtual environments
+.venv/
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+# Test and coverage caches
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Local secrets and environment files (only the templates are tracked)
+.env
+.env.*
+!.env.example
+deploy/.env
+secrets/*
+!secrets/.gitkeep
+# Private keys and key stores, wherever they are
+*.key
+*-key.pem
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+id_ecdsa*
+id_ed25519*
+# Installation-specific certificates (CA files are supplied at deployment time, not shipped)
+certs/*
+!certs/.gitkeep
+
+# Local databases, SQLite journals and backups
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite-wal
+*.sqlite-shm
+*.bak
+*.backup
+/backups/
+# Runtime data: the application data directory (database, uploads), alert exports and logs
+/data/
+/uploads/
+/exports/
+/logs/
+*.log
+
+# Deployment-specific configuration (endpoints of a particular installation), selected with SOCMATION_CONFIG.
+# The shipped default config/socmation.yaml stays tracked; a public example may be added as socmation.example.yaml.
+config/socmation.*.yaml
+!config/socmation.example.yaml
+
+# Research data: datasets and generated splits or sample models are never committed
+/datasets/
+train.csv.gz
+validation.csv.gz
+test.csv.gz
+split_manifest.json
+models/*_sample.joblib
+
+# Development material that is not part of the public release (kept locally)
+/notebooks/
+/results/
+/docs/m[0-9]-verification.md
+/docs/lab/m6-live-validation.md

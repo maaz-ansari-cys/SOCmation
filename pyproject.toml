@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "socmation"
+version = "0.1.0"
+description = "ML-assisted SOC operations and case management (CYC367)"
+requires-python = ">=3.12,<3.14"
+
+[tool.setuptools.packages.find]
+where = ["app"]
+include = ["socmation*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "real_models: tests that load the three real model artifacts from models/",
+    "live: tests against a real Wazuh Indexer; skipped unless SOCMATION_LIVE=1 (tests/live)",
+]
+addopts = "-ra"

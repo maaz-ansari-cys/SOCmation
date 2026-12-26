@@ -1,0 +1,123 @@
+# SOCmation Analyst Workbench (M7): Streamlit configuration. Read from the working directory
+# (project root locally, /app in the Docker image). Server address and port come from the command line.
+
+[server]
+enableStaticServing = true          # serves app/socmation/web/static at /app/static (local fonts)
+maxUploadSize = 200                 # MiB, historical CSV/JSON uploads (Admin)
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"              # keeps the settings menu (theme switch) and hides developer options
+showErrorDetails = "type"
+
+[theme]
+font = "'Source Sans 3', 'Segoe UI', system-ui, sans-serif"
+headingFont = "'Libre Franklin', 'Segoe UI', system-ui, sans-serif"
+codeFont = "'Source Code Pro', 'Cascadia Mono', Consolas, monospace"
+baseFontSize = 14
+baseRadius = "6px"
+buttonRadius = "6px"
+showWidgetBorder = true
+showSidebarBorder = true
+
+[[theme.fontFaces]]
+family = "'Libre Franklin'"
+url = "app/static/fonts/libre-franklin-latin-500-normal.woff2"
+weight = 500
+[[theme.fontFaces]]
+family = "'Libre Franklin'"
+url = "app/static/fonts/libre-franklin-latin-600-normal.woff2"
+weight = 600
+[[theme.fontFaces]]
+family = "'Libre Franklin'"
+url = "app/static/fonts/libre-franklin-latin-700-normal.woff2"
+weight = 700
+[[theme.fontFaces]]
+family = "'Source Sans 3'"
+url = "app/static/fonts/source-sans-3-latin-400-normal.woff2"
+weight = 400
+[[theme.fontFaces]]
+family = "'Source Sans 3'"
+url = "app/static/fonts/source-sans-3-latin-600-normal.woff2"
+weight = 600
+[[theme.fontFaces]]
+family = "'Source Sans 3'"
+url = "app/static/fonts/source-sans-3-latin-700-normal.woff2"
+weight = 700
+[[theme.fontFaces]]
+family = "'Source Code Pro'"
+url = "app/static/fonts/source-code-pro-latin-400-normal.woff2"
+weight = 400
+[[theme.fontFaces]]
+family = "'Source Code Pro'"
+url = "app/static/fonts/source-code-pro-latin-500-normal.woff2"
+weight = 500
+# Welcome room (sign-in screen) display and body faces, served locally (SIL OFL 1.1, licences beside the files).
+[[theme.fontFaces]]
+family = "'Fraunces'"
+url = "app/static/fonts/fraunces-latin-600-normal.woff2"
+weight = 600
+[[theme.fontFaces]]
+family = "'Fraunces'"
+url = "app/static/fonts/fraunces-latin-500-italic.woff2"
+weight = 500
+style = "italic"
+[[theme.fontFaces]]
+family = "'Outfit'"
+url = "app/static/fonts/outfit-latin-400-normal.woff2"
+weight = 400
+[[theme.fontFaces]]
+family = "'Outfit'"
+url = "app/static/fonts/outfit-latin-500-normal.woff2"
+weight = 500
+[[theme.fontFaces]]
+family = "'Outfit'"
+url = "app/static/fonts/outfit-latin-600-normal.woff2"
+weight = 600
+
+# Light palette (socmation_design_system.md). Named colours carry the priority scale:
+# red = P1, orange = P2, yellow = P3, gray = P4, violet = ML, green = success, blue = info.
+[theme.light]
+primaryColor = "#1D4ED8"
+backgroundColor = "#F6F7FB"
+secondaryBackgroundColor = "#F0F1F7"
+textColor = "#1A1B23"
+borderColor = "#C4C5D7"
+linkColor = "#0037B0"
+codeBackgroundColor = "#E8E9F2"
+dataframeHeaderBackgroundColor = "#E8E9F2"
+redColor = "#DC2626"
+orangeColor = "#C2410C"
+yellowColor = "#B45309"
+grayColor = "#475569"
+violetColor = "#4F46E5"
+greenColor = "#15803D"
+blueColor = "#0284C7"
+
+[theme.light.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F0F1F7"
+
+[theme.dark]
+primaryColor = "#1D4ED8"
+backgroundColor = "#11131B"
+secondaryBackgroundColor = "#1A1B23"
+textColor = "#E2E1ED"
+borderColor = "#4D5266"
+linkColor = "#B7C4FF"
+codeBackgroundColor = "#1E1F27"
+dataframeHeaderBackgroundColor = "#282932"
+redColor = "#F87171"
+orangeColor = "#FB923C"
+yellowColor = "#FBBF24"
+grayColor = "#94A3B8"
+violetColor = "#818CF8"
+greenColor = "#4ADE80"
+blueColor = "#38BDF8"
+
+[theme.dark.sidebar]
+backgroundColor = "#0E1017"
+secondaryBackgroundColor = "#1A1B23"

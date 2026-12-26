@@ -1,0 +1,75 @@
+# SOCmation deployment: migrate (schema), worker (connectors + processing pipeline) and web (Analyst Workbench).
+#
+#   From source:     docker compose up -d --build        # builds ${SOCMATION_IMAGE} locally
+#   Prebuilt image:  SOCMATION_IMAGE=ghcr.io/<owner>/socmation:<version>, then
+#                    docker compose pull && docker compose up -d --no-build
+#   docker compose exec worker sh -c 'python -m socmation.connectors.connector_cli status --config "$SOCMATION_CONFIG"'
+#
+# Variables (shell or a project .env file next to this one, which Git and the build ignore):
+#   SOCMATION_IMAGE           image name and tag (default socmation:local)
+#   SOCMATION_CONFIG_FILE     file in ./config to use (default socmation.yaml, the shipped file without
+#                             connectors; copy config/socmation.example.yaml to socmation.local.yaml and select it)
+#   SOCMATION_WEB_PORT        host port of the web UI on 127.0.0.1 (default 8501)
+# Secrets never go in these variables: they belong in deploy/.env, which only worker and web receive.
+#
+# Runtime configuration, all outside the image:
+#   ./config/                 configuration, read-only bind mount. Every service uses the file named by
+#                             SOCMATION_CONFIG (/app/config/$SOCMATION_CONFIG_FILE). The worker and the web UI
+#                             re-read the selected file when it changes.
+#   ./certs/                  trusted CA files (public certificates only), read-only bind mount
+#   deploy/.env               secrets as SOCMATION_<NAME> variables (copy deploy/socmation.env.example; ignored by Git)
+#   volume socmation-data     the SQLite database (a Docker volume, not a Windows bind mount: SQLite WAL needs
+#                             a local Linux filesystem)
+# The web port is published on the host loopback interface only (Requirement 18.5).
+
+x-socmation: &socmation
+  build: .
+  image: ${SOCMATION_IMAGE:-socmation:local}
+  env_file:
+    - path: deploy/.env
+      required: false
+  environment:
+    # One configuration path for every service (web reads SOCMATION_CONFIG; the CLIs get it as --config).
+    SOCMATION_CONFIG: /app/config/${SOCMATION_CONFIG_FILE:-socmation.yaml}
+  volumes:
+    - socmation-data:/app/data
+    - ./config:/app/config:ro
+    - ./certs:/app/certs:ro
+  extra_hosts:
+    # Docker Desktop defines host.docker.internal itself; this makes it exist on Linux engines too.
+    - "host.docker.internal:host-gateway"
+  restart: unless-stopped
+
+services:
+  migrate:
+    <<: *socmation
+    command: ["sh", "-c", 'exec python -m socmation.persistence.migrate upgrade --config "$$SOCMATION_CONFIG"']
+    env_file: []   # the schema upgrade needs no secrets
+    restart: "no"
+
+  worker:
+    <<: *socmation
+    command: ["sh", "-c", 'exec python -m socmation.worker --config "$$SOCMATION_CONFIG"']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 60s
+
+  web:
+    <<: *socmation
+    command: ["python", "-m", "streamlit", "run", "app/socmation/web/app.py",
+              "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true",
+              "--browser.gatherUsageStats=false"]
+    ports:
+      - "127.0.0.1:${SOCMATION_WEB_PORT:-8501}:8501"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  socmation-data:

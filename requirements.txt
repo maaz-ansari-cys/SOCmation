@@ -1,0 +1,16 @@
+# SOCmation runtime dependencies. Exact pins.
+# scikit-learn and pandas match the training environment (Colab notebook output).
+# numpy/scipy: the training versions are not recorded in the artifacts; these pins are tested.
+scikit-learn==1.6.1
+pandas==2.2.3
+numpy==2.2.6
+scipy==1.15.3
+joblib==1.6.0
+pydantic==2.14.4
+PyYAML==6.0.4
+SQLAlchemy==2.1.10
+alembic==1.20.1
+httpx==0.29.0
+argon2-cffi==25.1.0
+streamlit==1.68.0
+plotly==7.2.0

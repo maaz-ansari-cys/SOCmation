@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (non-live)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120   # the property tests run 200 examples each
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install the locked dependencies
+        run: |
+          python -m pip install -r requirements-lock.txt
+          python -m pip install --no-deps -e .
+      - name: Verify the model artifacts (SHA-256, scikit-learn version, feature contract)
+        run: python -m socmation.ml.verify
+      - name: Run the test suite (tests/live is skipped without SOCMATION_LIVE)
+        run: python -m pytest -q -p no:cacheprovider
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the compose file with its defaults
+        run: docker compose config --quiet
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: socmation:ci
+      - name: Models load inside the image
+        run: docker run --rm socmation:ci python -m socmation.ml.verify
+      - name: No local secrets, certificates, lab configuration or data in the image
+        run: |
+          docker run --rm --entrypoint sh socmation:ci -c '
+            set -e
+            test -z "$(ls -A /app/certs)"
+            test ! -e /app/deploy && test ! -e /app/secrets && test ! -e /app/tests && test ! -e /app/notebooks
+            test "$(ls /app/config)" = "socmation.yaml"
+            test -z "$(find /app -name "*.db" -o -name "*.pem" -o -name "*.key" -o -name ".env*" | grep -v "^/app/data$")"
+            echo "image contents OK"'
